@@ -135,6 +135,8 @@ nav a:hover{background:#fff6d8}nav a:active,#enter:active,#talk:active,#talk2:ac
 #pick{-webkit-user-select:none;user-select:none;gap:12px}
 @media(orientation:landscape){#pick div{grid-template-columns:repeat(7,minmax(0,1fr));max-width:840px;gap:10px}#pick button{font-size:13px;padding:8px 2px}}
 @media(orientation:portrait){#pick h2{font-size:34px}#pick div{grid-template-columns:repeat(2,minmax(0,1fr));max-width:520px;gap:8px}#pick button{display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:14px;text-align:left;min-height:52px}#pick canvas{width:40px;height:45px;margin:0;flex:none}}
+#bubble{padding-left:92px}#face{position:absolute;left:12px;top:12px;width:66px;height:54px;image-rendering:pixelated;background:#8ab8c3;border:3px solid #2b1d2e;border-radius:10px}
+@media(max-width:600px){#bubble{padding-left:76px}#face{left:10px;top:10px;width:52px;height:43px}}
 </style>
 </head>
 <body>
@@ -156,7 +158,7 @@ nav a:hover{background:#fff6d8}nav a:active,#enter:active,#talk:active,#talk2:ac
 <a id="privlink" href="#privacy">Privacy</a>
 </main>
 
-<div id="bubble" hidden><b id="speaker"></b><p id="say" aria-hidden="true"></p><span id="sr" role="status"></span></div>
+<div id="bubble" hidden><canvas id="face" width="16" height="13" aria-hidden="true"></canvas><b id="speaker"></b><p id="say" aria-hidden="true"></p><span id="sr" role="status"></span></div>
 
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gatetitle" hidden><div class="box"><h2 id="gatetitle">Before you enter</h2><div id="gatetext" tabindex="0"></div>
 <label><input type="checkbox" id="agree"> I have read and understood this Privacy Notice.</label><button id="ok" disabled>Continue</button></div></div>
@@ -370,14 +372,26 @@ function target(){return who===picked.Romeo?{name:'Juliet',x:1714,stand:1714,top
 let talking=null,lines=[],typing=0,full='',openX=0,openY=0;
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 let closer=0;
-function finish(){clearInterval(typing);typing=0;$('say').textContent=full;clearTimeout(closer);closer=setTimeout(hush,calm.matches?1500+full.length*45:900)}
+function finish(){clearInterval(typing);typing=0;face(0);$('say').textContent=full;clearTimeout(closer);closer=setTimeout(hush,calm.matches?1500+full.length*45:900)}
 function showLine(){clearTimeout(closer);full=lines[line++%lines.length];$('sr').textContent=talking+': '+full;clearInterval(typing);if(calm.matches)return finish();
- let n=0;$('say').textContent='';typing=setInterval(()=>{$('say').textContent=full.slice(0,++n);if(n>=full.length)finish()},30)}
+ let n=0;$('say').textContent='';typing=setInterval(()=>{$('say').textContent=full.slice(0,++n);face(MOUTH[(n/4|0)%4]);if(n>=full.length)finish()},30)}
 const chatting=n=>talking==n&&typing&&!calm.matches;
 /* head and body bob while speaking; feet stay put */
-function lively(img,x,y,on,t){if(!on){g.drawImage(img,x,y,24,27);return}const bob=Math.sin(t/110)>0?1:0,sway=Math.sin(t/240)>0?.5:-.5;
- g.drawImage(img,0,13,16,5,x,y+19.5,24,7.5);g.drawImage(img,0,0,16,13,x+sway,y+bob,24,19.5)}
-function juliet(cam,oy,t){const on=chatting('Juliet');g.save();g.beginPath();g.rect(1699-cam,oy+90,31,27);g.clip();g.translate(-cam+(on?(Math.sin(t/240)>0?.5:-.5):0),oy+(on&&Math.sin(t/110)>0?1:0));E(1714,101,7,'#5a3424');R(1707,101,14,13,'#5a3424');O(1710,98,8,8,'#f0bd92');R(1710,97,8,2,'#5a3424');R(1711,101,1,2,'#241624');R(1716,101,1,2,'#241624');O(1709,108,10,16,'#c65b7c');R(1712,108,4,3,'#f6ecc9');g.restore()}
+const MOUTH=[0,1,2,1];
+const skinOf=n=>{const c=CHARS[n];return {...COL,...(c?c[1]:{})}};
+function lively(img,x,y,on,t){if(!on){g.drawImage(img,x,y,24,27);return}
+ const beat=(t/340|0)%4,tilt=[0,.75,0,-.75][beat],hop=beat%2?.5:0,m=MOUTH[(t/110|0)%4],P=1.5,hy=y-hop+(beat==2?.5:0);
+ g.drawImage(img,0,14,16,4,x,y+21,24,6);                 /* legs stay put */
+ g.drawImage(img,0,10,16,4,x,y+15-hop,24,6+hop);         /* shoulders */
+ g.drawImage(img,0,0,16,10,x+tilt,hy,24,15);             /* head */
+ if(m){g.fillStyle='#4a141c';g.fillRect(x+tilt+7*P,hy+8*P,2*P,m*P*.8);if(m>1){g.fillStyle='#d8685c';g.fillRect(x+tilt+7*P,hy+9*P,2*P,.5)}}
+ if((t%1500)<520){const col=skinOf(talking),up=(t%1500)<130||(t%1500)>390?1:0,side=(t/1500|0)%2,hx=x+(side?13.5:-1.5),top=y+(10+up)*P-hop;
+  g.fillStyle='#2b1d2e';g.fillRect(hx,top,3*P,3*P);g.fillStyle=col.s;g.fillRect(hx+.75,top+.75,3*P-1.5,3*P-1.5);g.fillStyle=col.d;g.fillRect(hx+(side?-1:3*P-1),top+2.5*P,2,2*P)}}
+/* portrait bust beside the text */
+function face(m){const c=$('face'),k=c.getContext('2d'),d=CHARS[talking];if(!d)return;k.clearRect(0,0,16,13);
+ const col=skinOf(talking);(d[0]||BARD).slice(0,13).forEach((row,j)=>[...row].forEach((p,i)=>{if(col[p]){k.fillStyle=col[p];k.fillRect(i,j,1,1)}}));
+ if(m){k.fillStyle='#4a141c';k.fillRect(7,8,2,m)}}
+function juliet(cam,oy,t){const on=chatting('Juliet');g.save();g.beginPath();g.rect(1699-cam,oy+90,31,27);g.clip();g.translate(-cam+(on?(Math.sin(t/240)>0?.5:-.5):0),oy+(on&&Math.sin(t/110)>0?1:0));E(1714,101,7,'#5a3424');R(1707,101,14,13,'#5a3424');O(1710,98,8,8,'#f0bd92');R(1710,97,8,2,'#5a3424');R(1711,101,1,2,'#241624');R(1716,101,1,2,'#241624');O(1709,108,10,16,'#c65b7c');R(1712,108,4,3,'#f6ecc9');if(on){const m=MOUTH[(t/110|0)%4];if(m)R(1713,104,2,m,'#4a141c');if(t%1500<520){O(1721,108+(t%1500<130?2:0),3,3,'#f0bd92')}}g.restore()}
 function talk(name,list){if(talking!=name){talking=name;lines=list;line=0}openX=$('globe').hidden?me.x:player.x;openY=player.y;$('speaker').textContent=name;$('bubble').className=$('globe').hidden?'':'top';$('bubble').hidden=false;showLine()}
 function hush(){clearTimeout(closer);clearInterval(typing);typing=0;talking=null;$('bubble').hidden=true}
 function speak(){const n=target().name;talk(n,LINES[n])}
